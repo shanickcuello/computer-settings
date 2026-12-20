@@ -145,9 +145,12 @@ install_deps() {
   if ! have bat && have batcat; then ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"; fi
   if ! have fd  && have fdfind; then ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"; fi
 
-  # Nerd Font — best effort on Arch, reminder elsewhere.
+  # Nerd Font — required for the eza/ff icons (ls --icons).
   if [[ "$pm" == "pacman" ]]; then
     sudo pacman -Sy --needed --noconfirm ttf-jetbrains-mono-nerd 2>/dev/null || true
+  elif [[ "$pm" == "brew" ]]; then
+    brew install --cask font-jetbrains-mono-nerd-font 2>/dev/null \
+      || warn "font-jetbrains-mono-nerd-font cask failed — install manually and select it in your terminal"
   fi
 }
 
@@ -1265,6 +1268,7 @@ main() {
   note "Reminder: install 'JetBrainsMono Nerd Font' if the icons look broken."
   if [[ $IS_MAC -eq 1 ]]; then
     note "macOS: 'foot' was skipped (Linux/Wayland only); use alacritty, ghostty or kitty."
+    note "macOS: select 'JetBrainsMono Nerd Font' in your terminal (iTerm2/Terminal.app) for the icons."
   fi
 }
 
