@@ -835,6 +835,15 @@ write_envs() {
   ensure_dir "$BASH_DIR"
 
   cat <<'EOF' > "$BASH_DIR/envs.sh"
+# Valid UTF-8 locale. macOS ships no C.UTF-8 on older releases and Terminal
+# apps can leave LC_* empty, which makes bash 5 warn "cannot change locale".
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  export LANG="${LANG:-en_US.UTF-8}"
+  export LC_ALL="${LC_ALL:-en_US.UTF-8}"
+elif [[ -z "${LANG:-}" ]]; then
+  export LANG="C.UTF-8"
+fi
+
 # Editor used by CLI
 if command -v omarchy-launch-editor &>/dev/null; then
   export EDITOR="${EDITOR:-omarchy-launch-editor --inline}"
