@@ -154,14 +154,33 @@ install_deps() {
   fi
 }
 
-# macOS ships bash 3.2, which is too old for this config.
+# macOS ships bash 3.2 (too old) and defaults to zsh — guide a one-time switch
+# so every new terminal opens Homebrew bash directly (no `exec bash` needed).
 check_shell() {
-  if [[ $IS_MAC -eq 1 ]] && (( BASH_VERSINFO[0] < 4 )); then
-    warn "macOS /bin/bash is ${BASH_VERSION} (too old — this config needs bash 4.3+)"
-    note "Homebrew bash was installed above. Switch your shell to it:"
-    note '  sudo sh -c "echo \"$(brew --prefix)/bin/bash\" >> /etc/shells"'
-    note '  chsh -s "$(brew --prefix)/bin/bash"'
-    note "Then open a new terminal. (Re-run this script from the new bash if needed.)"
+  [[ $IS_MAC -eq 0 ]] && return 0
+
+  local brew_bash=""
+  have brew && brew_bash="$(brew --prefix 2>/dev/null)/bin/bash"
+
+  local needs_switch=0
+  if [[ -z $brew_bash ]]; then
+    needs_switch=1
+  elif [[ "${SHELL:-}" != "$brew_bash" ]]; then
+    needs_switch=1
+  elif (( BASH_VERSINFO[0] < 4 )); then
+    needs_switch=1
+  fi
+
+  if (( needs_switch )); then
+    warn "Login shell is '${SHELL:-unknown}'. This config needs Homebrew bash."
+    if [[ -n $brew_bash ]]; then
+      note "One-time switch (then every new terminal opens it directly):"
+      note "  sudo sh -c 'echo \"$brew_bash\" >> /etc/shells'"
+      note "  chsh -s \"$brew_bash\""
+    else
+      note "Install Homebrew first, then re-run this script."
+    fi
+    note "After chsh, open a new terminal and check with: echo \$BASH_VERSION"
   fi
 }
 
@@ -999,6 +1018,21 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
+# 6b. make login shells source ~/.bashrc (macOS Terminal.app opens login shells)
+# ---------------------------------------------------------------------------
+write_profile() {
+  step "Ensuring login shell reads ~/.bashrc"
+  local f="$HOME/.bash_profile"
+  [[ -f $f ]] || touch "$f"
+  if grep -q '\.bashrc' "$f"; then
+    ok "~/.bash_profile already sources ~/.bashrc"
+  else
+    printf '\n# Source ~/.bashrc for interactive login shells (added by setup-shell.sh)\n[[ -f ~/.bashrc ]] && . ~/.bashrc\n' >> "$f"
+    ok "~/.bash_profile now sources ~/.bashrc"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # 7. terminal emulator colors
 # ---------------------------------------------------------------------------
 write_terminal_colors() {
@@ -1251,14 +1285,15 @@ EOF
 main() {
   printf '%s\n' "${C_TITLE}Omarchy shell setup — Arch / Debian / Ubuntu / macOS${C_OFF}"
 
-  check_shell
   install_deps
+  check_shell
   write_starship
   write_aliases
   write_functions
   write_envs
   write_inputrc
   write_bashrc
+  write_profile
   write_terminal_colors
 
   echo
@@ -1269,6 +1304,8 @@ main() {
   if [[ $IS_MAC -eq 1 ]]; then
     note "macOS: 'foot' was skipped (Linux/Wayland only); use alacritty, ghostty or kitty."
     note "macOS: select 'JetBrainsMono Nerd Font' in your terminal (iTerm2/Terminal.app) for the icons."
+    note "macOS: if a terminal still opens zsh/old bash, check its 'Shells open with' setting"
+    note "       (iTerm2: Profiles > General > Command; Terminal.app: Settings > General)."
   fi
 }
 
